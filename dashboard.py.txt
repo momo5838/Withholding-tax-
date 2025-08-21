@@ -1,0 +1,78 @@
+import streamlit as st
+import pandas as pd
+
+"st.set_page_config(page_title=""多類所得扣繳與補充保費計算"", layout=""wide"")"
+
+"st.title(""?? 多類所得扣繳稅額與補充保費計算 Dashboard"")"
+
+# 建立輸入表單
+"with st.form(""income_form""):"
+"    st.subheader(""?? 所得輸入區"")"
+"    income_type = st.selectbox(""所得類別"", "
+"                               [""50 薪資所得"", ""51 租賃所得"", ""91 機會中獎"", "
+"                                ""92 其他所得"", ""9A 執行業務"", ""9B 稿費""])"
+"    amount = st.number_input(""所得金額 (NT$)"", min_value=0, step=1000)"
+"    resident = st.radio(""所得人身份"", [""居住者"", ""非居住者""])"
+"    extra_info = st.text_input(""補充條件 (例: 費用率 45%)"")"
+
+"    submitted = st.form_submit_button(""計算"")"
+
+# 扣繳邏輯與補充保費計算函數
+"def calc_tax(income_type, amount, resident, extra_info):"
+    tax = 0
+    sup_premium = 0
+    net = amount
+
+"    if income_type == ""50 薪資所得"":"
+"        if resident == ""居住者"":"
+            tax = amount * 0.05  # 簡化：預設5%查表，可換公式
+        else:
+            tax = amount * 0.18
+        # 補充保費只針對非經常性獎金
+        if amount > 20000:
+            sup_premium = (amount - 20000) * 0.0211
+
+"    elif income_type == ""51 租賃所得"":"
+"        tax = amount * (0.1 if resident == ""居住者"" else 0.2)"
+        if amount > 20000:
+            sup_premium = (amount - 20000) * 0.0211
+
+"    elif income_type == ""91 機會中獎"":"
+        tax = amount * 0.2 if amount > 5000 else 0
+
+"    elif income_type == ""92 其他所得"":"
+        tax = amount * 0.1  # 假設利息10%，實務可細分
+        if amount > 20000:
+            sup_premium = (amount - 20000) * 0.0211
+
+"    elif income_type == ""9A 執行業務"":"
+"        expense_rate = 0.43 if ""43"" in extra_info else 0"
+        taxable = amount * (1 - expense_rate)
+        tax = taxable * 0.1
+        if taxable > 20000:
+            sup_premium = (taxable - 20000) * 0.0211
+
+"    elif income_type == ""9B 稿費"":"
+"        expense_rate = 0.45 if ""45"" in extra_info else 0"
+        taxable = amount * (1 - expense_rate)
+        tax = taxable * 0.1
+        if taxable > 20000:
+            sup_premium = (taxable - 20000) * 0.0211
+
+    net = amount - tax - sup_premium
+"    return tax, sup_premium, net"
+
+# 顯示結果
+if submitted:
+"    tax, sup_premium, net = calc_tax(income_type, amount, resident, extra_info)"
+
+"    st.subheader(""?? 計算結果"")"
+    result_df = pd.DataFrame({
+"        ""項目"": [""原始所得"", ""扣繳稅額"", ""補充保費"", ""應發金額""],"
+"        ""金額 (NT$)"": [amount, round(tax), round(sup_premium), round(net)]"
+    })
+    st.table(result_df)
+
+    # 提供下載
+"    csv = result_df.to_csv(index=False).encode(""utf-8-sig"")"
+"    st.download_button(""下載結果 (CSV)"", data=csv, file_name=""所得計算結果.csv"", mime=""text/csv"")"
